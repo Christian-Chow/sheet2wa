@@ -52,11 +52,11 @@ const ACCOUNTS_SECTION = [
   "3) 保險庫 (現金) : $90,738.4",
   "*總港幣屬公司共 : $1,496,011.76*",
   "[太平洋雪茄尚未扣帳支票總共 : $1,392,681.39]",
-  "____________________",
+  "________",
   "分隔戶口",
   "4) 富邦 : $2,000,000",
   "*總港幣屬分隔戶口共 : $2,000,000*",
-  "____________________",
+  "________",
   "其他公司戶口",
   "5) 交通 : $2,996.69",
   "6) 螞蟻 : $615.3",
@@ -65,7 +65,7 @@ const ACCOUNTS_SECTION = [
 
 const EXPECTED_MESSAGE = [
   ACCOUNTS_SECTION,
-  "____________________",
+  "________",
   [
     "*雪茄銷售業績*",
     "8月份",
@@ -144,7 +144,7 @@ describe("generateWhatsAppMessage", () => {
     const result = generateWhatsAppMessage(input, THURSDAY);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.message).toContain("7) 上海商業 : $5,000\n8) New Bank : $100\n____________________");
+    expect(result.message).toContain("7) 上海商業 : $5,000\n8) New Bank : $100\n________");
     expect(result.message).toContain("*總港幣屬分隔戶口共 : $2,000,000*");
   });
 
@@ -161,7 +161,7 @@ describe("generateWhatsAppMessage", () => {
         "2) 保險庫 (現金) : $4,073",
         "*總港幣屬公司共 : $34,132*",
         "[太平洋雪茄尚未扣帳支票總共 : ]",
-        "____________________",
+        "________",
         "其他公司戶口",
         "3) 交通 : ",
         "4) 螞蟻 : ",
@@ -175,7 +175,7 @@ describe("generateWhatsAppMessage", () => {
     const result = generateWhatsAppMessage(input, THURSDAY);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.message.startsWith("2026.08.06\n*愛德集團*\n____________________\n*雪茄銷售業績*\n8月份\n")).toBe(true);
+    expect(result.message.startsWith("2026.08.06\n*愛德集團*\n________\n*雪茄銷售業績*\n8月份\n")).toBe(true);
     expect(result.message).not.toContain("交通");
   });
 
@@ -187,5 +187,100 @@ describe("generateWhatsAppMessage", () => {
   it("returns a validation error when no known section is found", () => {
     const result = generateWhatsAppMessage("hello\tworld\nfoo\tbar");
     expect(result).toEqual({ ok: false, errorCode: "NO_RECOGNIZABLE_DATA" });
+  });
+});
+
+describe("sheet with HSBC EUR and AMANTE 168 rows", () => {
+  const INPUT = `AMANTE BANK\t\t\t
+Dah Sing\t28,969.00\t\t
+HSBC\t2,111,031.04\t\t
+CASH \t169,252.30\t\t
+BANK TOTAL\t2,309,252.34\t\t
+PCC Cheque\t1,525,514.70\t\t
+\t\t\t
+SEPARATE ACCOUNTS\t\t\t
+Fubon\t14,960.34\t\t
+HSBC EUR\t9,973.00\t\t
+OTHER COMPANY ACCOUNTS\t\t\t
+Bank of Communication\t2,996.69\t\t
+Ant Bank\t615.30\t\t
+Shanghai Commercial Bank\t5,000.00\t\t
+\t\t\t
+SHOP SALES\t\t\t
+HQ\t161,013.00\t\t
+PP\t675,749.00\t\t
+EMS\t1,618,964.00\t\t
+OC\t1,198,250.00\t\t
+K11\t1,593,651.00\t\t
+SS\t324,778.00\t\t
+HW\t298,200.00\t\t
+HWH\t109,554.00\t\t
+168 - Oscar\t45,120.00\t\t
+168 - Vincent\t0.00\t\t
+168 - Jonathan\t60,076.00\t\t
+168 - HQ\t101,020.00\t\t
+\t\t\t
+\t\t%\t
+HQ TEAM\t161,013.00\t2.69245%\t
+OSCAR TEAM\t2,294,713.00\t38.37211%\t
+VINCENT TEAM\t2,791,901.00\t46.68607%\t
+JONATHAN TEAM\t732,532.00\t12.24937%\t
+\t\t\t
+Friday Total Sales\t\t\t
+Saturday Total Sales\t\t\t
+Sunday Total Sales\t\t\t
+Previous Day Total Sales\t580,582.00\t\t
+\t\t\t
+SALES TOTAL\t5,980,159.00\t\t`;
+
+  it("produces the exact message, keeping EUR out of the HKD total and 168 out of shop sales", () => {
+    const result = generateWhatsAppMessage(INPUT, new Date(2026, 11, 18));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.message).toBe(`2026.12.18
+*愛德集團*
+1) 大新 : $28,969
+2) 匯豐 : $2,111,031.04
+3) 保險庫 (現金) : $169,252.3
+*總港幣屬公司共 : $2,309,252.34*
+[太平洋雪茄尚未扣帳支票總共 : $1,525,514.7]
+________
+分隔戶口
+4) 富邦 : $14,960.34
+*總港幣屬分隔戶口共 : $14,960.34*
+5) 匯豐 (歐元) : €9,973
+________
+其他公司戶口
+6) 交通 : $2,996.69
+7) 螞蟻 : $615.3
+8) 上海商業 : $5,000
+________
+*雪茄銷售業績*
+12月份
+總部 : $161,013
+太古廣場 : $675,749
+圓方 : $1,618,964
+海港城 : $1,198,250
+K11M : $1,593,651
+港島南岸 : $324,778
+合和 : $298,200
+合和酒店 : $109,554
+
+總部 : $161,013 (2.69%)
+奧斯卡團隊 : $2,294,713 (38.37%)
+溫信團隊 : $2,791,901 (46.68%)
+港島南岸+合和中心+合和酒店 : $732,532 (12.24%)
+
+[12月17號雪茄總業績 : $580,582]
+*12月份所有銷售總數 : $5,980,159*
+________
+*AMANTE 168 銷售業績*
+奧斯卡團隊 : $45,120
+溫信團隊 : $0
+阿莊團隊 : $60,076
+總部團隊 : $101,020
+
+[12月17號168總業績 : ]
+*12月份168_銷售總數 : $206,216*`);
   });
 });

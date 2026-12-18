@@ -14,6 +14,9 @@ function looksLikeTeamLabel(label: string): boolean {
   return /\bTEAM$/i.test(label.trim());
 }
 
+/** AMANTE 168 rows (e.g. "168 - Oscar") sit under SHOP SALES but are reported separately. */
+const AMANTE_168_LABEL = /^168\s*-\s*(.+)$/;
+
 export function parseSheet(raw: string): ParseResult {
   const lines = raw
     .replace(/\r\n/g, "\n")
@@ -34,6 +37,7 @@ export function parseSheet(raw: string): ParseResult {
     allTotal: null,
     shopSales: [],
     teamSales: [],
+    amante168Sales: [],
     salesTotal: null,
     fridayTotalSales: null,
     saturdayTotalSales: null,
@@ -115,6 +119,12 @@ export function parseSheet(raw: string): ParseResult {
     if (amount === null) continue;
     const row: AmountRow = { label, amount };
 
+    const amante168Match = label.match(AMANTE_168_LABEL);
+    if (amante168Match) {
+      data.amante168Sales.push({ label: amante168Match[1], amount });
+      continue;
+    }
+
     // Fallback for sheets without the OTHER COMPANY ACCOUNTS heading, where these
     // rows sit under SEPARATE ACCOUNTS: pick the known ones out by label.
     if (section === "OTHER_COMPANY_ACCOUNTS" || isOtherCompanyAccountLabel(label)) {
@@ -140,7 +150,12 @@ export function parseSheet(raw: string): ParseResult {
     }
   }
 
-  if (data.banks.length === 0 && data.shopSales.length === 0 && data.teamSales.length === 0) {
+  if (
+    data.banks.length === 0 &&
+    data.shopSales.length === 0 &&
+    data.teamSales.length === 0 &&
+    data.amante168Sales.length === 0
+  ) {
     return { ok: false, errorCode: "NO_RECOGNIZABLE_DATA" };
   }
 

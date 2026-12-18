@@ -9,6 +9,7 @@ function countRecognizedRows(data: ParsedSheetData): number {
     data.banks.length +
     data.shopSales.length +
     data.teamSales.length +
+    data.amante168Sales.length +
     data.separateAccounts.length +
     data.otherCompanyAccounts.length +
     (data.pccCheque !== null ? 1 : 0)

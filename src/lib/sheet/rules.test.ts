@@ -12,6 +12,7 @@ function baseData(overrides: Partial<ParsedSheetData> = {}): ParsedSheetData {
     allTotal: null,
     shopSales: [],
     teamSales: [],
+    amante168Sales: [],
     salesTotal: null,
     fridayTotalSales: null,
     saturdayTotalSales: null,

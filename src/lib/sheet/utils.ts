@@ -36,9 +36,9 @@ function formatTrimmedNumber(value: number): string {
   return trimmedDec ? `${withCommas}.${trimmedDec}` : withCommas;
 }
 
-export function formatCurrency(value: number): string {
+export function formatCurrency(value: number, symbol = "$"): string {
   const sign = value < 0 ? "-" : "";
-  return `${sign}$${formatTrimmedNumber(Math.abs(value))}`;
+  return `${sign}${symbol}${formatTrimmedNumber(Math.abs(value))}`;
 }
 
 /** Truncates (does not round) to the given number of decimal places. */

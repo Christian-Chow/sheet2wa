@@ -5,7 +5,7 @@ import { COMPANY_NAME } from "./rules";
 import type { ReportModel } from "./types";
 import { formatCurrency, formatPercent } from "./utils";
 
-const SEPARATOR = "____________________";
+const SEPARATOR = "________";
 
 /** WhatsApp renders *text* as bold. */
 function bold(text: string): string {
@@ -13,13 +13,17 @@ function bold(text: string): string {
 }
 
 /** Formats an amount, or leaves it blank for manual entry when the sheet has no value. */
-function amountOrBlank(amount: number | null): string {
-  return amount !== null ? formatCurrency(amount) : "";
+function amountOrBlank(amount: number | null, currencySymbol?: string): string {
+  return amount !== null ? formatCurrency(amount, currencySymbol) : "";
 }
 
-function numberedLines(lines: { label: string; amount: number | null }[], startIndex: number): string[] {
+function numberedLines(
+  lines: { label: string; amount: number | null; currencySymbol?: string }[],
+  startIndex: number,
+): string[] {
   return lines.map(
-    ({ label, amount }, i) => `${startIndex + i}) ${label} : ${amountOrBlank(amount)}`,
+    ({ label, amount, currencySymbol }, i) =>
+      `${startIndex + i}) ${label} : ${amountOrBlank(amount, currencySymbol)}`,
   );
 }
 
@@ -33,23 +37,25 @@ function formatCompanyBlock(model: ReportModel): string[] | null {
 }
 
 function formatSeparateAccountsBlock(model: ReportModel): string[] | null {
-  if (model.separateAccounts.length === 0) return null;
-  return [
-    "分隔戶口",
-    ...numberedLines(model.separateAccounts, model.banks.length + 1),
-    bold(`總港幣屬分隔戶口共 : ${formatCurrency(model.separateAccountsTotal as number)}`),
-  ];
+  if (model.separateAccounts.length === 0 && model.foreignCurrencyAccounts.length === 0) return null;
+  const lines = ["分隔戶口", ...numberedLines(model.separateAccounts, model.banks.length + 1)];
+  if (model.separateAccountsTotal !== null) {
+    lines.push(bold(`總港幣屬分隔戶口共 : ${formatCurrency(model.separateAccountsTotal)}`));
+  }
+  lines.push(
+    ...numberedLines(model.foreignCurrencyAccounts, model.banks.length + model.separateAccounts.length + 1),
+  );
+  return lines;
 }
 
 function formatOtherCompanyAccountsBlock(model: ReportModel): string[] | null {
   const hasAnyAmount = model.otherCompanyAccounts.some((a) => a.amount !== null);
-  if (model.banks.length === 0 && model.separateAccounts.length === 0 && !hasAnyAmount) return null;
+  const precedingCount =
+    model.banks.length + model.separateAccounts.length + model.foreignCurrencyAccounts.length;
+  if (precedingCount === 0 && !hasAnyAmount) return null;
   return [
     "其他公司戶口",
-    ...numberedLines(
-      model.otherCompanyAccounts,
-      model.banks.length + model.separateAccounts.length + 1,
-    ),
+    ...numberedLines(model.otherCompanyAccounts, precedingCount + 1),
   ];
 }
 
@@ -101,6 +107,18 @@ function formatTotalsBlock(model: ReportModel): string[] | null {
   return lines.length > 0 ? lines : null;
 }
 
+function formatAmante168Section(model: ReportModel): string | null {
+  if (model.amante168SalesTotal === null) return null;
+  return [
+    bold("AMANTE 168 銷售業績"),
+    ...model.amante168Sales.map((team) => `${team.label} : ${formatCurrency(team.amount)}`),
+    "",
+    // The sheet has no daily 168 total, so it is left blank for manual entry.
+    ...model.cigarSalesDates.map(({ month, day }) => `[${month}月${day}號168總業績 : ]`),
+    bold(`${model.month}月份168_銷售總數 : ${formatCurrency(model.amante168SalesTotal)}`),
+  ].join("\n");
+}
+
 export function formatWhatsAppMessage(model: ReportModel): string {
   const salesBlocks = [formatShopSalesBlock(model), formatTeamSalesBlock(model), formatTotalsBlock(model)].filter(
     (block): block is string[] => block !== null && block.length > 0,
@@ -113,5 +131,7 @@ export function formatWhatsAppMessage(model: ReportModel): string {
     ? [[formatAccountsSection(model), SEPARATOR, ...firstSales], ...restSales]
     : [[formatAccountsSection(model)]];
 
-  return blocks.map((block) => block.join("\n")).join("\n\n");
+  const message = blocks.map((block) => block.join("\n")).join("\n\n");
+  const amante168 = formatAmante168Section(model);
+  return amante168 ? [message, SEPARATOR, amante168].join("\n") : message;
 }

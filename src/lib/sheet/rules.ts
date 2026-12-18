@@ -2,8 +2,17 @@
 // how labels are translated or which order sections appear in — no other module
 // needs to change.
 
-import type { AmountRow, ParsedSheetData, ReportDate, ReportLine, ReportModel, TeamReportLine, TeamRow } from "./types";
-import { addDays, formatDateHeader, isMonday } from "./utils";
+import type {
+  AmountRow,
+  ForeignCurrencyLine,
+  ParsedSheetData,
+  ReportDate,
+  ReportLine,
+  ReportModel,
+  TeamReportLine,
+  TeamRow,
+} from "./types";
+import { addDays, formatDateHeader, isMonday, normalizeLabel } from "./utils";
 
 export const COMPANY_NAME = "愛德集團";
 
@@ -12,6 +21,12 @@ export const BANK_NAME_MAP: Record<string, string> = {
   HSBC: "匯豐",
   Fubon: "富邦",
   CASH: "保險庫 (現金)",
+};
+
+/** Separate accounts not held in HKD: printed with their own currency symbol and kept
+ * out of the HKD total. */
+export const FOREIGN_CURRENCY_ACCOUNT_MAP: Record<string, { label: string; currencySymbol: string }> = {
+  "HSBC EUR": { label: "匯豐 (歐元)", currencySymbol: "€" },
 };
 
 /** Other-company accounts, always printed under 其他公司戶口 in this order. Matched by
@@ -45,6 +60,14 @@ export const TEAM_NAME_MAP: Record<string, string> = {
   "JONATHAN TEAM": "港島南岸+合和中心+合和酒店",
 };
 
+/** Teams in the AMANTE 168 section, keyed by the part after "168 - ". */
+export const AMANTE_168_NAME_MAP: Record<string, string> = {
+  Oscar: "奧斯卡團隊",
+  Vincent: "溫信團隊",
+  Jonathan: "阿莊團隊",
+  HQ: "總部團隊",
+};
+
 /** Teams whose sales are folded into another team before display (source -> target).
  * Kept so older sheets that still list NIKI TEAM separately roll up correctly. */
 export const TEAM_MERGE_MAP: Record<string, string> = {
@@ -55,6 +78,7 @@ export const TEAM_MERGE_MAP: Record<string, string> = {
  * is appended at the end, in the order it appeared in the sheet. */
 export const SHOP_DISPLAY_ORDER = ["HQ", "PP", "EMS", "OC", "K11", "SS", "HW", "HWH"];
 export const TEAM_DISPLAY_ORDER = ["HQ TEAM", "OSCAR TEAM", "VINCENT TEAM", "JONATHAN TEAM"];
+export const AMANTE_168_DISPLAY_ORDER = ["Oscar", "Vincent", "Jonathan", "HQ"];
 
 export function mapName(map: Record<string, string>, rawLabel: string): string {
   const trimmed = rawLabel.trim();
@@ -164,11 +188,28 @@ function buildReportLines(rows: AmountRow[], map: Record<string, string>): Repor
   return rows.map((row) => ({ label: mapName(map, row.label), amount: row.amount }));
 }
 
+/** Splits the separate accounts into HKD rows and known foreign-currency rows. */
+function splitSeparateAccounts(rows: AmountRow[]): { hkd: AmountRow[]; foreign: ForeignCurrencyLine[] } {
+  const hkd: AmountRow[] = [];
+  const foreign: ForeignCurrencyLine[] = [];
+  for (const row of rows) {
+    const account = FOREIGN_CURRENCY_ACCOUNT_MAP[normalizeLabel(row.label)];
+    if (account) foreign.push({ ...account, amount: row.amount });
+    else hkd.push(row);
+  }
+  return { hkd, foreign };
+}
+
 export function buildReportModel(data: ParsedSheetData, today: Date): ReportModel {
   const banks = buildReportLines(data.banks, BANK_NAME_MAP);
-  const separateAccounts = buildReportLines(data.separateAccounts, BANK_NAME_MAP);
+  const { hkd, foreign: foreignCurrencyAccounts } = splitSeparateAccounts(data.separateAccounts);
+  const separateAccounts = buildReportLines(hkd, BANK_NAME_MAP);
   const shopSales = buildReportLines(reorderByCanonical(data.shopSales, SHOP_DISPLAY_ORDER), SHOP_NAME_MAP);
   const teamSales = buildTeamReportLines(data.teamSales);
+  const amante168Sales = buildReportLines(
+    reorderByCanonical(data.amante168Sales, AMANTE_168_DISPLAY_ORDER),
+    AMANTE_168_NAME_MAP,
+  );
 
   const cigarSalesTotal = shopSales.length > 0 ? sum(shopSales) : null;
   const monthSalesTotal =
@@ -180,10 +221,13 @@ export function buildReportModel(data: ParsedSheetData, today: Date): ReportMode
     companyCashTotal: sumOrNull(banks),
     separateAccounts,
     separateAccountsTotal: sumOrNull(separateAccounts),
+    foreignCurrencyAccounts,
     otherCompanyAccounts: buildOtherCompanyAccounts(data.otherCompanyAccounts),
     pccCheque: data.pccCheque,
     shopSales,
     teamSales,
+    amante168Sales,
+    amante168SalesTotal: sumOrNull(amante168Sales),
     cigarSalesTotal,
     monthSalesTotal,
     month: today.getMonth() + 1,

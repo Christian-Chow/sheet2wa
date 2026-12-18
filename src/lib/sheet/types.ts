@@ -26,6 +26,8 @@ export interface ParsedSheetData {
   allTotal: number | null;
   shopSales: AmountRow[];
   teamSales: TeamRow[];
+  /** "168 - <team>" rows, labelled with just the team part (e.g. "Oscar"). */
+  amante168Sales: AmountRow[];
   salesTotal: number | null;
   fridayTotalSales: number | null;
   saturdayTotalSales: number | null;
@@ -48,6 +50,10 @@ export interface TeamReportLine extends ReportLine {
   percent: number;
 }
 
+export interface ForeignCurrencyLine extends ReportLine {
+  currencySymbol: string;
+}
+
 /** A calendar date reduced to the fields the report needs to print (e.g. "8月9號"). */
 export interface ReportDate {
   month: number;
@@ -62,13 +68,18 @@ export interface ReportModel {
   /** 總港幣屬公司共 = sum of the bank rows (incl. vault cash); null when there are none. */
   companyCashTotal: number | null;
   separateAccounts: ReportLine[];
-  /** 總港幣屬分隔戶口共 = sum of the separate accounts; null when there are none. */
+  /** 總港幣屬分隔戶口共 = sum of the HKD separate accounts; null when there are none. */
   separateAccountsTotal: number | null;
+  /** Non-HKD separate accounts, listed after (and excluded from) the HKD total. */
+  foreignCurrencyAccounts: ForeignCurrencyLine[];
   /** Always the fixed accounts in fixed order; amount is null when the sheet has no value for it. */
   otherCompanyAccounts: { label: string; amount: number | null }[];
   pccCheque: number | null;
   shopSales: ReportLine[];
   teamSales: TeamReportLine[];
+  amante168Sales: ReportLine[];
+  /** Sum of the 168 rows (not part of SALES TOTAL); null when there are none. */
+  amante168SalesTotal: number | null;
   cigarSalesTotal: number | null;
   monthSalesTotal: number | null;
   month: number;
